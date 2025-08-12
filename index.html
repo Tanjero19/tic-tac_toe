@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Крестики-нолики</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, Arial, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+    .game { display: grid; gap: 14px; text-align: center; }
+    .status { font-size: 1.1rem; }
+    .board { display: grid; grid-template-columns: repeat(3, 90px); gap: 8px; justify-content: center; }
+    .cell { width: 90px; height: 90px; font-size: 2.2rem; font-weight: 700; display: grid; place-items: center; cursor: pointer; border-radius: 10px; border: 2px solid currentColor; background: transparent; transition: transform .05s; }
+    .cell:disabled { cursor: default; opacity: .9; }
+    .cell:active { transform: scale(0.98); }
+    .controls { display: flex; gap: 10px; justify-content: center; align-items: center; }
+    .mode { user-select: none; display: inline-flex; gap: 6px; align-items: center; }
+    button.action { padding: 8px 14px; border-radius: 8px; border: 1px solid currentColor; background: transparent; cursor: pointer; }
+    @media (max-width: 420px) { .board { grid-template-columns: repeat(3, 78px); } .cell { width: 78px; height: 78px; font-size: 2rem; } }
+  </style>
+</head>
+<body>
+  <div class="game">
+    <h1>Крестики-нолики</h1>
+    <div class="status" id="status">Ход: X</div>
+    <div class="board" id="board"></div>
+    <div class="controls">
+      <label class="mode"><input type="checkbox" id="vsCpu" checked> против компьютера</label>
+      <button class="action" id="reset">Сброс</button>
+    </div>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const boardEl = document.getElementById('board');
+    const resetBtn = document.getElementById('reset');
+    const vsCpuToggle = document.getElementById('vsCpu');
+
+    const wins = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    let board, player, running, cells, vsCpu;
+
+    function init() {
+      boardEl.innerHTML = '';
+      board = Array(9).fill(null);
+      player = 'X';
+      running = true;
+      vsCpu = vsCpuToggle.checked;
+      statusEl.textContent = 'Ход: ' ;player + (vsCpu ? ' (против ИИ)' : '');
+      cells = [];
+      for (let i = 0; i < 9; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'cell';
+        btn.dataset.i = i;
+        btn.addEventListener('click', onCellClick);
+        boardEl.appendChild(btn);
+        cells.push(btn);
+      }
+    }
+
+    function onCellClick(e) {
+      if (!running) return;
+      if (vsCpu && player === 'O') return; // блокируем ходы игрока во время хода ИИ
+      const i = +e.currentTarget.dataset.i;
+      if (board[i]) return;
+
+      makeMove(i, player);
+      const winLine = getWinLine(player);
+      if (finishIfNeeded(winLine, player)) return;
+
+      player = player === 'X' ? 'O' : 'X';
+      statusEl.textContent = 'Ход: ' + player + (vsCpu ? ' (против ИИ)' : '');
+
+      if (vsCpu && player === 'O' && running) {
+        setTimeout(aiTurn, 300);
+      }
+    }
+
+    function aiTurn() {
+      if (!running) return;
+      const i = aiPickIndex();
+      makeMove(i, 'O');
+      const winLine = getWinLine('O');
+      if (finishIfNeeded(winLine, 'O')) return;
+
+      player = 'X';
+      statusEl.textContent = 'Ход: ' + player + (vsCpu ? ' (против ИИ)' : '');
+    }
+
+    function makeMove(i, p) {
+      board[i] = p;
+      const btn = cells[i];
+      btn.textContent = p;
+      btn.disabled = true;
+    }
+
+    function finishIfNeeded(winLine, p) {
+      if (winLine) {
+        running = false;
+        statusEl.textContent = 'Победа: ' + p + ' 🎉';
+        return true;
+      }
+      if (board.every(Boolean)) {
+        running = false;
+        statusEl.textContent = 'Ничья 🤝';
+        return true;
+      }
+      return false;
+    }
+
+    function getWinLine(p) {
+      return wins.find(([a,b,c]) => board[a] === p && board[b] === p && board[c] === p) || null;
+    }
+
+    // Простой «умный» ИИ: выиграть → заблокировать → центр → угол → сторона
+    function aiPickIndex() {
+      const empties = board.map((v, i) => v ? null : i).filter(v => v !== null);
+
+      // Выиграть
+      for (const i of empties) { board[i] = 'O'; if (getWinLine('O')) { board[i] = null; return i; } board[i] = null; }
+      // Заблокировать
+      for (const i of empties) { board[i] = 'X'; if (getWinLine('X')) { board[i] = null; return i; } board[i] = null; }
+      // Центр
+      if (board[4] === null) return 4;
+      // Углы
+      for (const i of [0,2,6,8]) if (board[i] === null) return i;
+      // Стороны
+      for (const i of [1,3,5,7]) if (board[i] === null) return i;
+
+      // На всякий случай
+      return empties[0];
+    }
+
+    function reset() { init(); }
+
+    resetBtn.addEventListener('click', reset);
+    vsCpuToggle.addEventListener('change', reset);
+    init();
+  </script>
+</body>
+</html>
